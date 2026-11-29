@@ -2,7 +2,8 @@ const $=id=>document.getElementById(id);let data={songs:[],sets:[{name:'No setli
 function render(){const ch=$('setChoice');ch.replaceChildren();data.sets.forEach((s,i)=>ch.add(new Option(s.name,i)));ch.value=setIndex;ch.hidden=mode==='library';$('setBtn').classList.toggle('active',mode==='set');$('libBtn').classList.toggle('active',mode==='library');$('heading').textContent=mode==='library'?'Master alphabetical index':set().name;$('rows').replaceChildren();let head=document.createElement('div');head.className='songColumns';['Song','Lead Singer','Key'].forEach(t=>{let span=document.createElement('span');span.textContent=t;head.append(span)});$('rows').append(head);let q=$('search').value.toLowerCase();currentIds().forEach((id,i)=>{let s=song(id);if(!s||!s.title.toLowerCase().includes(q))return;let b=document.createElement('button');b.className='song';[(mode==='set'?(i+1)+'. ':'')+s.title,s.lead||'—',s.key||'—'].forEach(t=>{let span=document.createElement('span');span.textContent=t;b.append(span)});b.onclick=()=>open(i);$('rows').append(b)});$('status').textContent=data.songs.length+' songs in master library · '+set().ids.length+' in selected setlist. Library stored on this device.'}
 function open(i){queue=currentIds().slice();if(!queue.length)return;pos=i;fromLibrary=mode==='library';if(!fromLibrary)lastSetPos=i;$('returnSet').hidden=!fromLibrary;$('viewer').style.display='flex';show();if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})}
 function show(){const s=song(queue[pos]);if(!s)return;let im=$('page');im.onload=()=>requestAnimationFrame(()=>fit());fitMode='music';im.src=s.image;$('counter').textContent=(pos+1)+' / '+queue.length+' · '+s.title;$('lead').textContent='Lead: '+(s.lead||'—');$('key').textContent='Key: '+(s.key||'—');$('meta').style.display=infoVisible?'flex':'none';$('infoBtn').textContent=infoVisible?'Hide info':'Show info';fitMode='music'}
-function fit(which){if(which)fitMode=which;const im=$('page');if(!im.naturalWidth)return;const ow=im.naturalWidth,oh=im.naturalHeight,s=song(queue[pos]);let crop=[0,0,ow,oh];if(fitMode==='music'&&Array.isArray(s.displayCrop)&&s.displayCrop.length===4){let [x,y,w,h]=s.displayCrop.map(Number);const pad=18;x=Math.max(0,x-pad);y=Math.max(0,y-pad);w=Math.min(ow-x,w+2*pad);h=Math.min(oh-y,h+2*pad);if(w>0&&h>0)crop=[x,y,w,h]}const [x,y,w,h]=crop,scale=Math.min($('sheet').clientWidth/w,$('sheet').clientHeight/h);bw=w*scale;bh=h*scale;const fr=$('crop');fr.style.width=bw+'px';fr.style.height=bh+'px';im.style.width=ow*scale+'px';im.style.height=oh*scale+'px';im.style.left=-x*scale+'px';im.style.top=-y*scale+'px';zoom=1;panX=panY=0;transform();$('musicBtn').classList.toggle('active',fitMode==='music');$('pageBtn').classList.toggle('active',fitMode==='page')}
+function autoCrop(im){try{const w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,1200/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const ctx=c.getContext('2d');ctx.drawImage(im,0,0,c.width,c.height);const a=ctx.getImageData(0,0,c.width,c.height).data;let l=c.width,t=c.height,r=-1,b=-1;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){let i=4*(y*c.width+x);if(Math.min(a[i],a[i+1],a[i+2])<180){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)}}if(r<0)return [0,0,w,h];let x=Math.floor(l*w/c.width),y=Math.floor(t*h/c.height);return [x,y,Math.ceil((r+1)*w/c.width)-x,Math.ceil((b+1)*h/c.height)-y]}catch(e){return [0,0,im.naturalWidth,im.naturalHeight]}}
+function fit(which){if(which)fitMode=which;const im=$('page');if(!im.naturalWidth)return;const ow=im.naturalWidth,oh=im.naturalHeight,s=song(queue[pos]);if(!s.displayCrop)s.displayCrop=autoCrop(im);let crop=[0,0,ow,oh];if(fitMode==='music'&&Array.isArray(s.displayCrop)&&s.displayCrop.length===4){let [x,y,w,h]=s.displayCrop.map(Number);const pad=18;x=Math.max(0,x-pad);y=Math.max(0,y-pad);w=Math.min(ow-x,w+2*pad);h=Math.min(oh-y,h+2*pad);if(w>0&&h>0)crop=[x,y,w,h]}const [x,y,w,h]=crop,scale=Math.min($('sheet').clientWidth/w,$('sheet').clientHeight/h);bw=w*scale;bh=h*scale;const fr=$('crop');fr.style.width=bw+'px';fr.style.height=bh+'px';im.style.width=ow*scale+'px';im.style.height=oh*scale+'px';im.style.left=-x*scale+'px';im.style.top=-y*scale+'px';zoom=1;panX=panY=0;transform();$('musicBtn').classList.toggle('active',fitMode==='music');$('pageBtn').classList.toggle('active',fitMode==='page')}
 function transform(){const maxX=Math.max(0,(bw*zoom-$('sheet').clientWidth)/2),maxY=Math.max(0,(bh*zoom-$('sheet').clientHeight)/2);panX=Math.max(-maxX,Math.min(maxX,panX));panY=Math.max(-maxY,Math.min(maxY,panY));$('crop').style.transform=`translate(${panX}px,${panY}px) scale(${zoom})`}
 function step(n){const p=Math.max(0,Math.min(queue.length-1,pos+n));if(p!==pos){pos=p;if(!fromLibrary)lastSetPos=p;show()}}
 $('setBtn').onclick=()=>{mode='set';$('search').value='';render()};$('libBtn').onclick=()=>{mode='library';$('search').value='';render()};$('setChoice').onchange=e=>{setIndex=+e.target.value;lastSetPos=0;render()};$('search').oninput=render;$('back').onclick=()=>{$('viewer').style.display='none'};$('returnSet').onclick=()=>{mode='set';$('search').value='';render();queue=set().ids.slice();pos=Math.min(lastSetPos,Math.max(0,queue.length-1));fromLibrary=false;$('returnSet').hidden=true;if(queue.length)show();else $('viewer').style.display='none'};$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('musicBtn').onclick=()=>fit('music');$('pageBtn').onclick=()=>fit('page');$('infoBtn').onclick=()=>{infoVisible=!infoVisible;$('meta').style.display=infoVisible?'flex':'none';$('infoBtn').textContent=infoVisible?'Hide info':'Show info';fit()};
@@ -15,3 +16,31 @@ function validate(d){if(!d||!Array.isArray(d.songs)||!Array.isArray(d.sets)||!d.
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=validate(JSON.parse(await f.text()));if(!confirm('Replace this device’s library with '+d.songs.length+' songs?'))return;await saveLibrary(d);data=d;setIndex=0;lastSetPos=0;mode='set';$('search').value='';render()}catch(err){$('status').textContent='Import failed: '+err.message}finally{e.target.value=''}};
 render();$('status').textContent='Import your private library to begin.';readLibrary().then(d=>{if(d){data=validate(d);render()}}).catch(e=>{$('status').textContent='Storage error: '+e.message});
 if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offlineStatus').textContent='App cached. Test in airplane mode after importing.'}).catch(e=>{$('offlineStatus').textContent='Offline setup failed: '+e.message})}else $('offlineStatus').textContent='Offline setup unavailable in this browser.';
+
+// Update only the public app shell. Never touch IndexedDB or private library data.
+$('updateBtn').onclick=async()=>{
+ const button=$('updateBtn'), status=$('offlineStatus');button.disabled=true;
+ let timer, listener;
+ try {
+  if(!navigator.onLine)throw Error('Connect to Wi-Fi and try again.');
+  if(!('serviceWorker' in navigator))throw Error('Updates unavailable in this browser.');
+  status.textContent='Checking for updates…';
+  const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+  const previous=navigator.serviceWorker.controller;
+  let changed=false;
+  listener=()=>{if(navigator.serviceWorker.controller!==previous)changed=true;};
+  navigator.serviceWorker.addEventListener('controllerchange',listener);
+  await reg.update();
+  const worker=reg.installing||reg.waiting;
+  if(worker||changed){
+   if(!changed)await new Promise((resolve,reject)=>{
+    const check=()=>{if(changed||worker?.state==='activated')resolve();else if(worker?.state==='redundant')reject(Error('Update installation failed.'));};
+    timer=setInterval(check,200);setTimeout(()=>reject(Error('Update timed out. Try again.')),30000);check();
+   });
+   // The new worker deletes obsolete app caches after successfully caching its assets.
+   location.reload();return;
+  }
+  status.textContent='Viewer 1.3.5 is up to date. Your library is unchanged.';
+ }catch(e){status.textContent='Update check: '+e.message;}
+ finally{clearInterval(timer);if(listener)navigator.serviceWorker.removeEventListener('controllerchange',listener);button.disabled=false;}
+};
