@@ -13,7 +13,8 @@ const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('band-song
 async function readLibrary(){const db=await dbPromise;return new Promise((resolve,reject)=>{const r=db.transaction('library').objectStore('library').get('current');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 async function saveLibrary(d){const db=await dbPromise;return new Promise((resolve,reject)=>{const t=db.transaction('library','readwrite');t.objectStore('library').put(d,'current');t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error)})}
 function validate(d){if(!d||!Array.isArray(d.songs)||!Array.isArray(d.sets)||!d.songs.length||!d.sets.length)throw Error('Invalid library');const ids=new Set();for(const s of d.songs){if(typeof s.title!=='string'||typeof s.id!=='string'||ids.has(s.id)||typeof s.image!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s.image))throw Error('Invalid song');ids.add(s.id)}for(const s of d.sets){if(typeof s.name!=='string'||!Array.isArray(s.ids)||s.ids.some(id=>!ids.has(id)))throw Error('Invalid setlist')}return d}
-$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=validate(JSON.parse(await f.text()));if(!confirm('Replace this device’s library with '+d.songs.length+' songs?'))return;await saveLibrary(d);data=d;setIndex=0;lastSetPos=0;mode='set';$('search').value='';render()}catch(err){$('status').textContent='Import failed: '+err.message}finally{e.target.value=''}};
+function mergeLibraries(base,incoming){const songs=new Map(base.songs.map(s=>[s.id,s]));for(const s of incoming.songs)songs.set(s.id,s);const sets=base.songs.length?base.sets.slice():[];for(const s of incoming.sets){const i=sets.findIndex(t=>t.name===s.name);if(i<0)sets.push(s);else sets[i]=s}return {songs:[...songs.values()],sets,singers:[...new Set([...(base.singers||[]),...(incoming.singers||[])])]}}
+$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const incoming=validate(JSON.parse(await f.text()));const replace=$('importMode').value==='replace';if(replace&&incoming.packageType==='setlists'&&!confirm('This is a partial setlist package. Replacing will remove unrelated songs. Continue?'))return;const d=validate(replace?incoming:mergeLibraries(data,incoming));if(!confirm((replace?'Replace library':'Add / update setlists')+'? Result: '+d.songs.length+' songs and '+d.sets.length+' setlists.'))return;await saveLibrary(d);data=d;setIndex=0;lastSetPos=0;mode='set';$('search').value='';render()}catch(err){$('status').textContent='Import failed: '+err.message}finally{e.target.value=''}};
 render();$('status').textContent='Import your private library to begin.';readLibrary().then(d=>{if(d){data=validate(d);render()}}).catch(e=>{$('status').textContent='Storage error: '+e.message});
 if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offlineStatus').textContent='App cached. Test in airplane mode after importing.'}).catch(e=>{$('offlineStatus').textContent='Offline setup failed: '+e.message})}else $('offlineStatus').textContent='Offline setup unavailable in this browser.';
 
@@ -40,7 +41,7 @@ $('updateBtn').onclick=async()=>{
    // The new worker deletes obsolete app caches after successfully caching its assets.
    location.reload();return;
   }
-  status.textContent='Viewer 1.3.5 is up to date. Your library is unchanged.';
+  status.textContent='Viewer 1.4.0 is up to date. Your library is unchanged.';
  }catch(e){status.textContent='Update check: '+e.message;}
  finally{clearInterval(timer);if(listener)navigator.serviceWorker.removeEventListener('controllerchange',listener);button.disabled=false;}
 };
