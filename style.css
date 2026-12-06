@@ -3,3 +3,5 @@
 
 /* Keep controls clear of system status and gesture areas. */
 header,#top{padding-top:calc(12px + env(safe-area-inset-top, 0px));padding-left:calc(12px + env(safe-area-inset-left, 0px));padding-right:calc(12px + env(safe-area-inset-right, 0px))}#bottom{padding-bottom:calc(7px + env(safe-area-inset-bottom, 0px));padding-left:calc(7px + env(safe-area-inset-left, 0px));padding-right:calc(7px + env(safe-area-inset-right, 0px))}#top,#bottom,#meta{flex-shrink:0}#top button,#bottom button{min-height:44px;touch-action:manipulation}main{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+
+button.song.special{background:#e1e5e9;font-weight:bold}button:disabled{opacity:.5;cursor:default}
