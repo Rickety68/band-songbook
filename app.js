@@ -19,7 +19,8 @@ render();$('status').textContent='Import your private library to begin.';readLib
 if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{$('offlineStatus').textContent='App cached. Test in airplane mode after importing.'}).catch(e=>{$('offlineStatus').textContent='Offline setup failed: '+e.message})}else $('offlineStatus').textContent='Offline setup unavailable in this browser.';
 
 // Check the published version independently of the offline cache.
-const VERSION='1.4.2';
+const VERSION='1.4.3';
+document.querySelector('header b').textContent='Band Songbook Viewer · '+VERSION;
 $('updateBtn').onclick=async()=>{
  const button=$('updateBtn'),status=$('offlineStatus');button.disabled=true;
  let listener, timer;
@@ -41,7 +42,17 @@ $('updateBtn').onclick=async()=>{
     timer=setTimeout(()=>reject(Error('Update not activated yet. Close and reopen the app, then retry.')),30000);check();
    });
   }
-  const url=new URL(location.href);url.searchParams.set('release',version);location.replace(url.href);
+  const cacheName='band-songbook-v'+version.replace(/\./g,'-')+'-private';
+  const ready=await caches.has(cacheName);
+  if(ready){
+   const cache=await caches.open(cacheName);
+   const page=await cache.match('./index.html');
+   const script=await cache.match('./app.js?v='+version.replace(/\./g,''));
+   if(page&&script&&(await page.text()).includes('Band Songbook Viewer · '+version)&&(await script.text()).includes("const VERSION='"+version+"';")){
+    status.textContent='Viewer '+version+' downloaded. Close and reopen Band Songbook to complete the update. Your library is unchanged.';return;
+   }
+  }
+  status.textContent='Viewer '+version+' is available, but download could not be verified. Close and reopen Band Songbook, then check again. Your library is unchanged.';
  }catch(e){status.textContent='Update check: '+e.message+' Your library is unchanged.';}
  finally{clearTimeout(timer);if(listener)navigator.serviceWorker.removeEventListener('controllerchange',listener);button.disabled=false;}
 };
