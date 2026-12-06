@@ -19,7 +19,7 @@ render();$('status').textContent='Import your private library to begin.';readLib
 if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{$('offlineStatus').textContent='App cached. Test in airplane mode after importing.'}).catch(e=>{$('offlineStatus').textContent='Offline setup failed: '+e.message})}else $('offlineStatus').textContent='Offline setup unavailable in this browser.';
 
 // Check the published version independently of the offline cache.
-const VERSION='1.4.3';
+const VERSION='1.4.4';
 document.querySelector('header b').textContent='Band Songbook Viewer · '+VERSION;
 $('updateBtn').onclick=async()=>{
  const button=$('updateBtn'),status=$('offlineStatus');button.disabled=true;
