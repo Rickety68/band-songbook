@@ -16,32 +16,32 @@ function validate(d){if(!d||!Array.isArray(d.songs)||!Array.isArray(d.sets)||!d.
 function mergeLibraries(base,incoming){const songs=new Map(base.songs.map(s=>[s.id,s]));for(const s of incoming.songs)songs.set(s.id,s);const sets=base.songs.length?base.sets.slice():[];for(const s of incoming.sets){const i=sets.findIndex(t=>t.name===s.name);if(i<0)sets.push(s);else sets[i]=s}return {songs:[...songs.values()],sets,singers:[...new Set([...(base.singers||[]),...(incoming.singers||[])])]}}
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const incoming=validate(JSON.parse(await f.text()));const replace=$('importMode').value==='replace';if(replace&&incoming.packageType==='setlists'&&!confirm('This is a partial setlist package. Replacing will remove unrelated songs. Continue?'))return;const d=validate(replace?incoming:mergeLibraries(data,incoming));if(!confirm((replace?'Replace library':'Add / update setlists')+'? Result: '+d.songs.length+' songs and '+d.sets.length+' setlists.'))return;await saveLibrary(d);data=d;setIndex=0;lastSetPos=0;mode='set';$('search').value='';render()}catch(err){$('status').textContent='Import failed: '+err.message}finally{e.target.value=''}};
 render();$('status').textContent='Import your private library to begin.';readLibrary().then(d=>{if(d){data=validate(d);render()}}).catch(e=>{$('status').textContent='Storage error: '+e.message});
-if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offlineStatus').textContent='App cached. Test in airplane mode after importing.'}).catch(e=>{$('offlineStatus').textContent='Offline setup failed: '+e.message})}else $('offlineStatus').textContent='Offline setup unavailable in this browser.';
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{$('offlineStatus').textContent='App cached. Test in airplane mode after importing.'}).catch(e=>{$('offlineStatus').textContent='Offline setup failed: '+e.message})}else $('offlineStatus').textContent='Offline setup unavailable in this browser.';
 
-// Update only the public app shell. Never touch IndexedDB or private library data.
+// Check the published version independently of the offline cache.
+const VERSION='1.4.1';
 $('updateBtn').onclick=async()=>{
- const button=$('updateBtn'), status=$('offlineStatus');button.disabled=true;
- let timer, listener;
- try {
-  if(!navigator.onLine)throw Error('Connect to Wi-Fi and try again.');
-  if(!('serviceWorker' in navigator))throw Error('Updates unavailable in this browser.');
+ const button=$('updateBtn'),status=$('offlineStatus');button.disabled=true;
+ let listener, timer;
+ try{
   status.textContent='Checking for updates…';
+  const response=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});
+  if(!response.ok)throw Error('Published version unavailable. Try again online.');
+  const {version}=await response.json();
+  if(!/^\d+\.\d+\.\d+$/.test(version))throw Error('Invalid published version.');
+  if(version===VERSION){status.textContent='Viewer '+VERSION+' is up to date. Your library is unchanged.';return;}
+  status.textContent='Installed '+VERSION+'; available '+version+'. Installing…';
   const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
   const previous=navigator.serviceWorker.controller;
-  let changed=false;
-  listener=()=>{if(navigator.serviceWorker.controller!==previous)changed=true;};
-  navigator.serviceWorker.addEventListener('controllerchange',listener);
   await reg.update();
-  const worker=reg.installing||reg.waiting;
-  if(worker||changed){
-   if(!changed)await new Promise((resolve,reject)=>{
-    const check=()=>{if(changed||worker?.state==='activated')resolve();else if(worker?.state==='redundant')reject(Error('Update installation failed.'));};
-    timer=setInterval(check,200);setTimeout(()=>reject(Error('Update timed out. Try again.')),30000);check();
+  if(reg.installing||reg.waiting||navigator.serviceWorker.controller!==previous){
+   await new Promise((resolve,reject)=>{
+    const check=()=>{if(navigator.serviceWorker.controller!==previous){resolve();}};
+    listener=check;navigator.serviceWorker.addEventListener('controllerchange',listener);
+    timer=setTimeout(()=>reject(Error('Update not activated yet. Close and reopen the app, then retry.')),30000);check();
    });
-   // The new worker deletes obsolete app caches after successfully caching its assets.
-   location.reload();return;
   }
-  status.textContent='Viewer 1.4.0 is up to date. Your library is unchanged.';
- }catch(e){status.textContent='Update check: '+e.message;}
- finally{clearInterval(timer);if(listener)navigator.serviceWorker.removeEventListener('controllerchange',listener);button.disabled=false;}
+  const url=new URL(location.href);url.searchParams.set('release',version);location.replace(url.href);
+ }catch(e){status.textContent='Update check: '+e.message+' Your library is unchanged.';}
+ finally{clearTimeout(timer);if(listener)navigator.serviceWorker.removeEventListener('controllerchange',listener);button.disabled=false;}
 };
