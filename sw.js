@@ -1,5 +1,5 @@
-const CACHE='band-songbook-v1-4-8-private';
-const ASSETS=['./','./index.html','./style.css?v=148','./app.js?v=148','./manifest.webmanifest','./icon.png'];
+const CACHE='band-songbook-v1-5-0-private';
+const ASSETS=['./','./index.html','./style.css?v=150','./app.js?v=150','./manifest.webmanifest','./icon.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})));await self.skipWaiting();})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{await Promise.all((await caches.keys()).filter(k=>k.startsWith('band-songbook-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim();})()));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.origin!==self.location.origin||e.request.method!=='GET')return;
